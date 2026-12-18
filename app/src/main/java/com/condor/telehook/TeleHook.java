@@ -22,14 +22,15 @@ import de.robv.android.xposed.XposedHelpers;
 import de.robv.android.xposed.callbacks.XC_LoadPackage;
 
 /**
- * Quando GCam apre il sensore principale (ID 0) o il tele (ID 4), apre invece
- * la camera logica (ID 2) e lega tutti gli stream al sensore fisico richiesto.
+ * Quando GCam apre il sensore principale (ID 0), l'ultrawide (ID 3) o il tele (ID 4),
+ * apre invece la camera logica (ID 2) e lega tutti gli stream al sensore fisico richiesto.
  * Ogni dispositivo ricorda il proprio sensore, cosi' una camera che si chiude
  * non vede quello della camera che si apre.
  */
 public class TeleHook implements IXposedHookLoadPackage {
     private static final String LOGICAL_ID = "2";
     private static final String MAIN_ID = "0";
+    private static final String ULTRA_ID = "3";
     private static final String TELE_ID = "4";
     private static final float ZOOM = 1.0f;
 
@@ -82,13 +83,13 @@ public class TeleHook implements IXposedHookLoadPackage {
         hookResults();
     }
 
-    // 1. openCamera("0") e openCamera("4") diventano openCamera("2")
+    // 1. openCamera("0"), ("3") e ("4") diventano openCamera("2")
     private void hookOpen() {
         XC_MethodHook hook = new XC_MethodHook() {
             @Override
             protected void beforeHookedMethod(MethodHookParam param) {
                 String id = (String) param.args[0];
-                boolean redirect = MAIN_ID.equals(id) || TELE_ID.equals(id);
+                boolean redirect = MAIN_ID.equals(id) || ULTRA_ID.equals(id) || TELE_ID.equals(id);
                 log("openCamera " + id + (redirect ? " -> " + LOGICAL_ID : ""));
                 if (!redirect) return;
 
@@ -139,7 +140,7 @@ public class TeleHook implements IXposedHookLoadPackage {
         Class<?> impl = XposedHelpers.findClass(
                 "android.hardware.camera2.impl.CameraDeviceImpl", loader);
 
-        // GCam deve credere di avere aperto l'ID richiesto (0 o 4)...
+        // GCam deve credere di avere aperto l'ID richiesto (0, 3 o 4)...
         XposedBridge.hookAllMethods(impl, "getId", new XC_MethodHook() {
             @Override
             protected void afterHookedMethod(MethodHookParam param) {
